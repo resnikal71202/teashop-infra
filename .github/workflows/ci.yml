@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  hooks:
+    name: lefthook pre-commit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0 # upstream has no floating major tag
+      # shellcheck and docker compose are preinstalled on ubuntu-latest.
+      - run: uvx lefthook@2.3.1 run pre-commit --all-files
+
+  smoke:
+    name: Pulsar smoke test
+    needs: hooks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+      # --wait blocks until pulsar is healthy; the setup service exits 0 or fails the step.
+      - run: docker compose up -d --wait pulsar
+      - run: docker compose run --rm setup
+      - name: Topics exist
+        run: |
+          topics="$(curl -fsS http://localhost:8080/admin/v2/persistent/teashop/orders)"
+          echo "$topics"
+          for t in events-v1 events-v2; do
+            grep -q "persistent://teashop/orders/$t" <<<"$topics" || { echo "::error::missing $t"; exit 1; }
+          done
+      - name: setup.sh is idempotent (from the host)
+        run: ./setup.sh
+      - name: WebSocket API
+        run: uv run scripts/ws-smoke.py
+      - if: failure()
+        run: docker compose logs pulsar | tail -200
+      - if: always()
+        run: docker compose down -v

@@ -1,0 +1,35 @@
+name: teashop
+
+services:
+  pulsar:
+    image: docker.io/apachepulsar/pulsar:4.0.14 # 4.0 is the current LTS line
+    command: bin/pulsar standalone
+    ports:
+      - "6650:6650" # binary protocol (Java, Python)
+      - "8080:8080" # admin REST + WebSocket API (/ws/v2/...) for the browser UIs
+    environment:
+      PULSAR_MEM: "-Xms512m -Xmx512m -XX:MaxDirectMemorySize=256m"
+    volumes:
+      - pulsar-data:/pulsar/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/admin/v2/brokers/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  # One-shot: creates tenant, namespace and topics, then exits 0. Idempotent.
+  setup:
+    image: docker.io/apachepulsar/pulsar:4.0.14
+    depends_on:
+      pulsar:
+        condition: service_healthy
+    entrypoint: ["bash", "/setup.sh"]
+    environment:
+      PULSAR_ADMIN_URL: http://pulsar:8080
+    volumes:
+      - ./setup.sh:/setup.sh:ro
+    restart: "no"
+
+volumes:
+  pulsar-data:

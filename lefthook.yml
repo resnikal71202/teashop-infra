@@ -1,0 +1,11 @@
+# Hooks: lefthook install   (needs the global binary: brew install lefthook)
+# CI runs `lefthook run pre-commit --all-files` with the same commands.
+pre-commit:
+  commands:
+    shellcheck:
+      glob: "*.sh"
+      run: shellcheck {staged_files}
+    compose-config:
+      glob: "compose.yaml"
+      # Podman works as well as Docker locally; CI has Docker.
+      run: $(command -v docker >/dev/null && echo docker || echo podman) compose config -q
