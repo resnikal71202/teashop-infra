@@ -15,6 +15,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.0 # upstream has no floating major tag
+        with:
+          enable-cache: false # no lockfile in this repo to key the cache on
       # shellcheck and docker compose are preinstalled on ubuntu-latest.
       - run: uvx lefthook@2.3.1 run pre-commit --all-files
 
@@ -25,6 +27,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          enable-cache: false
       # --wait blocks until pulsar is healthy; the setup service exits 0 or fails the step.
       - run: docker compose up -d --wait pulsar
       - run: docker compose run --rm setup
